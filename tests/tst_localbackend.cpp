@@ -2,6 +2,7 @@
 #include <StorageKit/Dir.h>
 #include <StorageKit/File.h>
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -335,6 +336,39 @@ private slots:
         QCOMPARE(m_dir->entryInfoList({}, QDir::Files | QDir::Hidden, QDir::Name).size(), 2);
     }
 
+    void timeAndSizeSortStartWithTheNewestAndTheLargest()
+    {
+        const QDateTime base = QDateTime::currentDateTime().addDays(-1);
+        writeFile("small.txt", "1");
+        writeFile("large.txt", "333");
+        writeFile("mid.txt", "22");
+        setModified("small.txt", base);
+        setModified("large.txt", base.addSecs(60));
+        setModified("mid.txt", base.addSecs(120));
+        QCOMPARE(names(m_dir->entryInfoList({}, QDir::Files, QDir::Size)),
+                 QStringList({"large.txt", "mid.txt", "small.txt"}));
+        QCOMPARE(names(m_dir->entryInfoList({}, QDir::Files, QDir::Time)),
+                 QStringList({"mid.txt", "large.txt", "small.txt"}));
+    }
+
+    void equalKeysSortByName()
+    {
+        for (const char *name : {"c.txt", "a.txt", "e.txt", "b.txt", "d.txt"})
+            writeFile(name, "x");
+        QCOMPARE(names(m_dir->entryInfoList({}, QDir::Files, QDir::Size)),
+                 QStringList({"a.txt", "b.txt", "c.txt", "d.txt", "e.txt"}));
+        QCOMPARE(names(m_dir->entryInfoList({}, QDir::Files, QDir::Size | QDir::Reversed)),
+                 QStringList({"e.txt", "d.txt", "c.txt", "b.txt", "a.txt"}));
+    }
+
+    void unsortedKeepsTheListingOrder()
+    {
+        for (const char *name : {"c.txt", "a.txt", "e.txt", "b.txt", "d.txt"})
+            writeFile(name, "x");
+        QCOMPARE(names(m_dir->entryInfoList({}, QDir::Files, QDir::Unsorted)),
+                 names(m_dir->entryInfoList({}, QDir::Files, QDir::NoSort)));
+    }
+
 private:
     void writeFile(const QString &path, const QByteArray &content)
     {
@@ -349,6 +383,21 @@ private:
         if (!file.open(QIODevice::ReadOnly))
             return {};
         return file.readAll();
+    }
+
+    void setModified(const QString &path, const QDateTime &time)
+    {
+        QFile file(m_tmp->filePath(path));
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        QVERIFY(file.setFileTime(time, QFileDevice::FileModificationTime));
+    }
+
+    static QStringList names(const FileInfoList &list)
+    {
+        QStringList out;
+        for (const FileInfo &fi : list)
+            out << fi.fileName();
+        return out;
     }
 
     // Under an empty root this relative path lands inside m_tmp, not on the read-only system volume.
