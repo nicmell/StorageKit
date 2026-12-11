@@ -12,3 +12,5 @@ requirements.
   (`common/dependency/storagekit`) and QtZettel (`external/storagekit`) pin
   this repo as a git submodule. After a change lands here, bump the
   submodule in each consumer that needs it.
+- `CHANGELOG.md` lists the changes of each version. A pull request with a
+  change that users can see adds its line under the next version.
