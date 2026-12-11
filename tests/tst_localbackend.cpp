@@ -110,6 +110,21 @@ private slots:
         QVERIFY(!absolute.open(QIODevice::ReadOnly));
     }
 
+    void newOnlyKeepsAnExistingFile()
+    {
+        writeFile("a.txt", "keep");
+        File file(*m_dir, "a.txt");
+        QVERIFY(!file.open(QIODevice::WriteOnly | QIODevice::NewOnly));
+        QCOMPARE(readFile("a.txt"), QByteArray("keep"));
+    }
+
+    void existingOnlyCreatesNoFile()
+    {
+        File file(*m_dir, "missing.txt");
+        QVERIFY(!file.open(QIODevice::WriteOnly | QIODevice::ExistingOnly));
+        QVERIFY(!m_dir->exists("missing.txt"));
+    }
+
     void fileRemoveRenameResize()
     {
         writeFile("a.txt", "0123456789");
