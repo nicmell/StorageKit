@@ -17,6 +17,11 @@ The changes of each version of StorageKit. The format follows
   and `rmdir("")` deleted it.
 - `Dir::cd("")` keeps `path()` as it is, as `QDir::cd("")` does. It added a `/`
   at the end.
+- `Dir::entryInfoList()` sorts as `QDir` does: `Time` puts the newest first,
+  `Size` the largest first, equal keys sort by name, and `Unsorted` keeps the
+  listing order. Before, `Time` and `Size` sorted the other way, equal keys
+  kept the order of the disk, `Unsorted` sorted by name, and `Reversed` with
+  equal keys broke the sort.
 - `File::open()` honors `QIODevice::NewOnly` and `QIODevice::ExistingOnly`, as
   `QFile` does. With `NewOnly` it emptied a file that existed, and with
   `ExistingOnly` it created a missing file.
