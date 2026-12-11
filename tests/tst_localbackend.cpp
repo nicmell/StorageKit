@@ -215,6 +215,38 @@ private slots:
         QCOMPARE(readFile("sub/b.txt"), QByteArray("x"));
     }
 
+    void rmdirOfAnEmptyNameKeepsTheCurrentFolder()
+    {
+        QVERIFY(m_dir->mkdir("sub"));
+        Dir sub = *m_dir;
+        QVERIFY(sub.cd("sub"));
+        QVERIFY(!sub.rmdir(""));
+        QVERIFY(m_dir->exists("sub"));
+    }
+
+    void mkdirOfAnEmptyNameFails()
+    {
+        const QString missing = m_tmp->filePath("missing");
+        QVERIFY(!Dir(QUrl::fromLocalFile(missing)).mkdir(""));
+        QVERIFY(!QFileInfo::exists(missing));
+    }
+
+    void cdOfAnEmptyNameKeepsThePath()
+    {
+        QVERIFY(m_dir->mkdir("sub"));
+        Dir dir = *m_dir;
+        QVERIFY(dir.cd("sub"));
+        QVERIFY(dir.cd(""));
+        QCOMPARE(dir.path(), QStringLiteral("sub"));
+    }
+
+    void fileOfAnEmptyNameNamesNoFile()
+    {
+        File file(*m_dir, "");
+        QVERIFY(!file.exists());
+        QVERIFY(!file.open(QIODevice::WriteOnly));
+    }
+
     void entryInfoListBasics()
     {
         writeFile("b.txt", "22");
