@@ -22,6 +22,7 @@ patterns it reuses.
 |---|---|---|
 | `QDir` | `Dir` | built from a granted `QUrl`; cannot leave the granted root |
 | `QFile` | `File` | built from a `QUrl` or `(Dir, name)`; it *is* a `QIODevice` |
+| `QSaveFile` | `SaveFile` | built from `(Dir, name)`; two steps on Android (see below) |
 | `QFileInfo` | `FileInfo` | subset, plus `mimeType()` |
 | `QFileDialog` statics | `FileDialog` statics | async (`QFuture`); MIME filters instead of name filters |
 
@@ -61,6 +62,13 @@ use `readAll()/write()/seek()/atEnd()` as with `QFile`. A `File` can also wrap
 a standalone granted document — the result of `getOpenFileUrl()` or
 `getSaveFileUrl()` — via `File(url)`, with `exists()/fileInfo()/remove()/
 rename()/resize()` working without opening.
+
+`SaveFile` replaces a file whole or not at all, like `QSaveFile`:
+`open(QIODevice::WriteOnly)` writes to a temporary file
+`.<name>.<8 hex digits>.tmp` next to the target, and `commit()` puts it in
+place of the target. Until then, and after `cancelWriting()`, the target
+keeps its old content. A crash during a save can leave the temporary file
+behind.
 
 ## The capability model
 
@@ -151,8 +159,13 @@ dialog), so `Qt6::Widgets` is required and applications must run a
   takes the first match. Some providers hand out non-seekable streams
   (`seek()` fails). Creating a file needs a MIME type: guessed from the
   suffix via `QMimeDatabase`, defaulting to `application/octet-stream`.
+- Android: SAF cannot replace a document in one step, so `SaveFile::commit()`
+  deletes the target and then renames the temporary file. A crash between
+  the two steps leaves no target, and the new content in the temporary file.
+  On a stream that cannot sync to disk, such as a provider's pipe,
+  `commit()` skips the sync.
 - Unix notions with no SAF equivalent (symlinks, permissions bits, locking)
   are not part of the API.
 
-Deferred by design: iOS backend, change notifications, atomic-save helper,
-cross-root copy with progress, MediaStore integration.
+Deferred by design: iOS backend, change notifications, cross-root copy
+with progress, MediaStore integration.

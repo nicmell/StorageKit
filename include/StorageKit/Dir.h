@@ -55,6 +55,7 @@ public:
 
 private:
     friend class File;
+    friend class SaveFile;
     QString filePath(const QString &name) const;
     QString entryPath(const QString &name) const;
 
