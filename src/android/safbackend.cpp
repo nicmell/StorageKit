@@ -46,6 +46,7 @@ namespace StorageKit {
                 "query",
                 "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
                 uri.object(), projection.object(), nullptr, nullptr, nullptr);
+            jni::clearException();
             if (!cursor.isValid())
                 return result;
             while (cursor.callMethod<jboolean>("moveToNext", "()Z")) {
