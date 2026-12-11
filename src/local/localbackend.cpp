@@ -208,6 +208,11 @@ QUrl renameUrl(const QUrl &url, const QString &newName)
     return QFile::rename(qfi.absoluteFilePath(), newPath) ? QUrl::fromLocalFile(newPath) : QUrl{};
 }
 
+void releaseGrant(const QUrl &)
+{
+    // A file:// URL carries no grant to release.
+}
+
 } // namespace local
 
 } // namespace StorageKit

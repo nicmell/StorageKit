@@ -61,6 +61,7 @@ int openUrl(const QUrl &url, int flags);
 FileInfo urlInfo(const QUrl &url);
 bool removeUrl(const QUrl &url);
 QUrl renameUrl(const QUrl &url, const QString &newName);
+void releaseGrant(const QUrl &url);
 } // namespace local
 
 #ifdef Q_OS_ANDROID
