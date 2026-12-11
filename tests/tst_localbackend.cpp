@@ -2,6 +2,9 @@
 #include <StorageKit/Dir.h>
 #include <StorageKit/File.h>
 
+#include <QDir>
+#include <QFileInfo>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -24,6 +27,37 @@ private slots:
     {
         QVERIFY(!Dir(QUrl::fromLocalFile("/nonexistent-storagekit")).exists());
         QVERIFY(!Dir(QUrl()).exists());
+    }
+
+    void mkdirFailsOnARootThatIsNotAFileUrl()
+    {
+        Dir dir(QUrl("content://x"));
+        QVERIFY(!dir.mkdir(relativeTmpPath() + "/new"));
+        QVERIFY(!QFileInfo::exists(m_tmp->filePath("new")));
+    }
+
+    void openForWriteFailsOnAnEmptyRoot()
+    {
+        File file(Dir(QUrl()), relativeTmpPath() + "/new.txt");
+        QVERIFY(!file.open(QIODevice::WriteOnly));
+        QVERIFY(!QFileInfo::exists(m_tmp->filePath("new.txt")));
+    }
+
+    void listOfAnInvalidRootIsEmpty()
+    {
+        writeFile("a.txt", "x");
+        Dir dir(QUrl("content://x"));
+        QVERIFY(!dir.cd(relativeTmpPath()));
+        QVERIFY(dir.entryInfoList().isEmpty());
+    }
+
+    void relativeFileUrlIsNotAValidRoot()
+    {
+        const QString cwd = QDir::currentPath();
+        const auto restoreCwd = qScopeGuard([&cwd] { QDir::setCurrent(cwd); });
+        QVERIFY(QDir::setCurrent(m_tmp->path()));
+        QVERIFY(m_dir->mkdir("notes"));
+        QVERIFY(!Dir(QUrl("file:notes")).exists());
     }
 
     void fileWriteReadRoundtrip()
@@ -234,6 +268,9 @@ private:
             return {};
         return file.readAll();
     }
+
+    // Under an empty root this relative path lands inside m_tmp, not on the read-only system volume.
+    QString relativeTmpPath() const { return m_tmp->path().mid(1); }
 
     std::unique_ptr<QTemporaryDir> m_tmp;
     std::unique_ptr<Dir> m_dir;
