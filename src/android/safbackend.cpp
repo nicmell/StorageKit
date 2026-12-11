@@ -340,6 +340,10 @@ namespace StorageKit {
         }
 
         int openUrl(const QUrl &url, int flags) {
+            if (flags & O_EXCL) {
+                errno = EEXIST;
+                return -1;
+            }
             QString mode;
             switch (flags & O_ACCMODE) {
                 case O_RDONLY:

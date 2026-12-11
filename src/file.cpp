@@ -64,7 +64,8 @@ bool File::open(QIODevice::OpenMode mode)
     }
     if (mode & QIODevice::Append)
         mode |= QIODevice::WriteOnly; // QFile convention
-    if (!(mode & QIODevice::ReadWrite)) {
+    if (!(mode & QIODevice::ReadWrite)
+        || ((mode & QIODevice::NewOnly) && (mode & QIODevice::ExistingOnly))) {
         setErrorString(QStringLiteral("Invalid open mode"));
         return false;
     }

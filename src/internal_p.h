@@ -56,6 +56,10 @@ inline int posixFlags(QIODevice::OpenMode mode)
         flags |= O_APPEND;
     if (mode & QIODevice::Truncate)
         flags |= O_TRUNC;
+    if (mode & QIODevice::NewOnly)
+        flags |= O_CREAT | O_EXCL;
+    if (mode & QIODevice::ExistingOnly)
+        flags &= ~O_CREAT;
     return flags;
 }
 
