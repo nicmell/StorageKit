@@ -22,7 +22,7 @@ patterns it reuses.
 
 | Qt | StorageKit | Deviations |
 |---|---|---|
-| `QDir` | `Dir` | built from a granted `QUrl`; cannot leave the granted root |
+| `QDir` | `Dir` | built from a granted `QUrl`; cannot leave the granted root; `rename()` replaces an existing file, as `rename(2)` does |
 | `QFile` | `File` | built from a `QUrl` or `(Dir, name)`; it *is* a `QIODevice`; writes reach the descriptor at once |
 | `QFileInfo` | `FileInfo` | subset, plus `mimeType()` |
 | `QFileDialog` statics | `FileDialog` statics | async (`QFuture`); MIME filters instead of name filters |
@@ -81,7 +81,8 @@ if (!ok)
 ```
 
 `NewOnly` fails if the temporary name exists, so give each save a name of its
-own. On desktop the rename replaces the target in one step.
+own. On desktop the rename replaces the target in one step. On a SAF tree it
+takes two, as the platform notes say.
 
 ## The capability model
 
@@ -176,6 +177,9 @@ dialog), so `Qt6::Widgets` is required and applications must run a
   takes the first match. Some providers hand out non-seekable streams
   (`seek()` fails, and `fsync()` on `handle()` fails with `EINVAL`). Creating a file needs a MIME type: guessed from the
   suffix via `QMimeDatabase`, defaulting to `application/octet-stream`.
+- Android: SAF cannot replace a document in one step, so `rename()` over an
+  existing file deletes the target first. A crash between the two steps
+  leaves no target.
 - Unix notions with no SAF equivalent (symlinks, permissions bits, locking)
   are not part of the API.
 

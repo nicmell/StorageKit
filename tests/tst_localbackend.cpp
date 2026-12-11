@@ -256,6 +256,15 @@ private slots:
         QCOMPARE(readFile("sub/b.txt"), QByteArray("x"));
     }
 
+    void renameReplacesAnExistingFile()
+    {
+        writeFile("new.txt", "new");
+        writeFile("old.txt", "old");
+        QVERIFY(m_dir->rename("new.txt", "old.txt"));
+        QCOMPARE(readFile("old.txt"), QByteArray("new"));
+        QVERIFY(!m_dir->exists("new.txt"));
+    }
+
     void rmdirOfAnEmptyNameKeepsTheCurrentFolder()
     {
         QVERIFY(m_dir->mkdir("sub"));

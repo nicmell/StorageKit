@@ -210,8 +210,17 @@ namespace StorageKit {
                 const QString fromId = resolve(from);
                 if (fromId.isEmpty())
                     return fail(ENOENT);
-                if (!resolve(to).isEmpty())
-                    return fail(EEXIST);
+                const QString toId = resolve(to);
+                if (!toId.isEmpty() && toId != fromId) {
+                    Stat fromSt;
+                    Stat toSt;
+                    if (statOne(from, &fromSt) != 0 || statOne(to, &toSt) != 0)
+                        return -1;
+                    if (fromSt.type != Stat::File || toSt.type != Stat::File)
+                        return fail(EEXIST);
+                    if (unlink(to) != 0)
+                        return -1;
+                }
 
                 const QString fromParent = parentOf(from);
                 const QString toParent = parentOf(to);
