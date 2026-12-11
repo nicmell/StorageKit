@@ -3,6 +3,7 @@
 
 #include "fileinfo_p.h"
 
+#include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
@@ -16,6 +17,18 @@
 namespace StorageKit {
 
 namespace {
+
+int fail(int err)
+{
+    errno = err;
+    return -1;
+}
+
+QString absoluteLocalPath(const QUrl &url)
+{
+    const QString path = url.isLocalFile() ? url.toLocalFile() : QString{};
+    return QDir::isAbsolutePath(path) ? path : QString{};
+}
 
 QString mimeForPath(const QString &absPath, bool isDir)
 {
@@ -45,13 +58,13 @@ class LocalBackend : public Backend
 public:
     explicit LocalBackend(const QUrl &root)
         : m_root(root)
-        , m_rootDir(root.isLocalFile() ? root.toLocalFile() : QString{})
+        , m_rootDir(absoluteLocalPath(root))
     {
     }
 
     bool isValid() const override
     {
-        if (m_rootDir.isEmpty())
+        if (!hasRoot())
             return false;
         const QFileInfo fi(m_rootDir);
         return fi.isDir() && fi.isReadable();
@@ -61,11 +74,15 @@ public:
 
     int openFd(const QString &path, int flags) override
     {
+        if (!hasRoot())
+            return fail(EINVAL);
         return ::open(abs(path).toLocal8Bit().constData(), flags, 0644);
     }
 
     int statOne(const QString &path, Stat *out) override
     {
+        if (!hasRoot())
+            return fail(EINVAL);
         const QFileInfo qfi(abs(path));
         if (!qfi.exists()) {
             errno = ENOENT;
@@ -84,36 +101,41 @@ public:
 
     int mkdir(const QString &path) override
     {
+        if (!hasRoot())
+            return fail(EINVAL);
         return ::mkdir(abs(path).toLocal8Bit().constData(), 0755);
     }
 
     int rmdir(const QString &path) override
     {
+        if (!hasRoot())
+            return fail(EINVAL);
         return ::rmdir(abs(path).toLocal8Bit().constData());
     }
 
     int unlink(const QString &path) override
     {
+        if (!hasRoot())
+            return fail(EINVAL);
         return ::unlink(abs(path).toLocal8Bit().constData());
     }
 
     int rename(const QString &from, const QString &to) override
     {
+        if (!hasRoot())
+            return fail(EINVAL);
         return ::rename(abs(from).toLocal8Bit().constData(), abs(to).toLocal8Bit().constData());
-    }
-
-    int truncate(const QString &path, qint64 length) override
-    {
-        return ::truncate(abs(path).toLocal8Bit().constData(), length);
     }
 
     bool exists(const QString &path) override
     {
-        return QFileInfo::exists(abs(path));
+        return hasRoot() && QFileInfo::exists(abs(path));
     }
 
     int rawList(const QString &path, FileInfoList *out) override
     {
+        if (!hasRoot())
+            return fail(EINVAL);
         const QString dirPath = abs(path);
         const QFileInfo dirInfo(dirPath);
         if (!dirInfo.exists()) {
@@ -134,6 +156,8 @@ public:
     }
 
 private:
+    bool hasRoot() const { return !m_rootDir.isEmpty(); }
+
     QString abs(const QString &path) const
     {
         return path.isEmpty() ? m_rootDir : m_rootDir + u'/' + path;

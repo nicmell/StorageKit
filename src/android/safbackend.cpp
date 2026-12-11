@@ -242,15 +242,6 @@ namespace StorageKit {
                 return 0;
             }
 
-            int truncate(const QString &path, qint64 length) override {
-                const int fd = openFd(path, O_RDWR);
-                if (fd < 0)
-                    return -1;
-                const int res = ::ftruncate(fd, length);
-                ::close(fd);
-                return res;
-            }
-
             bool exists(const QString &path) override {
                 return !resolve(path).isEmpty();
             }

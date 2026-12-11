@@ -40,7 +40,6 @@ public:
     virtual int rmdir(const QString &path) = 0;
     virtual int unlink(const QString &path) = 0;
     virtual int rename(const QString &from, const QString &to) = 0;
-    virtual int truncate(const QString &path, qint64 length) = 0;
     virtual bool exists(const QString &path) = 0;
     // Unfiltered directory listing, no "."/".." entries.
     virtual int rawList(const QString &path, FileInfoList *out) = 0;
