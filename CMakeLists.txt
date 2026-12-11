@@ -62,7 +62,7 @@ qt_add_qml_module(StorageKit
 )
 target_link_libraries(StorageKit PRIVATE Qt6::Qml)
 
-if(NOT ANDROID AND BUILD_TESTING)
+if(BUILD_TESTING AND (NOT ANDROID OR PROJECT_IS_TOP_LEVEL))
     add_subdirectory(tests)
 endif()
 
