@@ -4,14 +4,16 @@ A small Qt 6 library giving desktop and Android QML applications uniform access
 to user-granted storage, through classes shaped like Qt's own file APIs —
 if you know `QDir`, `QFile` and `QFileDialog`, you already know StorageKit.
 
-On Android, apps cannot browse the filesystem: access goes through the
+On Android, apps cannot browse the filesystem outside their private storage:
+access goes through the
 [Storage Access Framework](https://developer.android.com/guide/topics/providers/document-provider)
 (SAF) — the user picks a folder or file in a system dialog and the app receives
 an opaque `content://` URI valid only under that grant. Qt 6 covers parts of
 this (native picker, `content://` reads through `QFile`), but leaves gaps: no
 persistable permissions, no create/rename/move/delete inside a picked tree, no
-batched metadata. StorageKit fills those gaps and gives desktop the same API on
-top of plain directories. It is a modernized take on
+batched metadata. StorageKit fills those gaps and gives plain directories the
+same API: on desktop, and in the app's private storage on Android. It is a
+modernized take on
 [KDAB's shared storage wrapper](https://www.kdab.com/android-shared-storage-qt-wrapper/)
 (MIT, © 2022 Klarälvdalens Datakonsult AB), whose DocumentsContract JNI
 patterns it reuses.
@@ -72,13 +74,16 @@ behind.
 
 ## The capability model
 
-One `Dir` = one granted root: a directory (`file://`) on desktop, a SAF tree
-URI (`content://`) on Android. Navigation stays inside it — `cd("..")` at the
-root fails, absolute paths are rejected. Persist `rootUrl()` and rebuild with
-the constructor next launch: the pickers take a *persistable URI permission*
-on Android (a StorageKit contract, taken explicitly on every result), so
-grants survive restarts until revoked. `FileDialog::releaseGrant(url)` drops
-one explicitly.
+One `Dir` = one granted root: a directory (`file://`) on desktop, and on
+Android either a directory of the app's private storage (`file://`) or a SAF
+tree URI (`content://`). A `content://` URL goes to the SAF backend, any other
+URL to the local one, which accepts only a `file://` URL with an absolute
+path. Navigation stays inside the root — `cd("..")` at the root fails,
+absolute paths are rejected. Persist `rootUrl()` and rebuild with the
+constructor next launch: the pickers take a *persistable URI permission* on
+Android (a StorageKit contract, taken explicitly on every result), so grants
+survive restarts until revoked. `FileDialog::releaseGrant(url)` drops one
+explicitly.
 
 ## QML
 
@@ -128,6 +133,7 @@ Android:
     -DANDROID_NDK_ROOT=$HOME/Library/Android/sdk/ndk/<version> \
     -B build-android -S .
 cmake --build build-android --target apk
+ctest --test-dir build-android            # unit tests, on the device that adb reaches
 ```
 
 ## Integration

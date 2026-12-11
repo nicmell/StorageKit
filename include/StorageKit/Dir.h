@@ -14,8 +14,8 @@ class Backend;
 
 /*!
  * A directory inside a user-granted root, mirroring QDir: a plain directory
- * (file:// URL) on desktop, a Storage Access Framework tree (content:// URL)
- * on Android. Instances cannot reach outside the granted root — cd("..")
+ * (file:// URL) on desktop and in the app's private storage on Android, or a
+ * Storage Access Framework tree (content:// URL) on Android. Instances cannot reach outside the granted root — cd("..")
  * at the root fails, absolute paths are rejected.
  *
  * Persist rootUrl() (e.g. in QSettings) and rebuild with the constructor to

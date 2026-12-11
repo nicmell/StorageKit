@@ -184,6 +184,8 @@ private:
 
 } // namespace
 
+namespace local {
+
 std::shared_ptr<Backend> createBackend(const QUrl &root)
 {
     return std::make_shared<LocalBackend>(root);
@@ -221,9 +223,6 @@ QUrl renameUrl(const QUrl &url, const QString &newName)
     return QFile::rename(qfi.absoluteFilePath(), newPath) ? QUrl::fromLocalFile(newPath) : QUrl{};
 }
 
-void releaseGrant(const QUrl &)
-{
-    // Desktop paths carry no revocable grant.
-}
+} // namespace local
 
 } // namespace StorageKit
