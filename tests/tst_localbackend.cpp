@@ -75,6 +75,14 @@ private slots:
         QCOMPARE(in.size(), 5); // closed: from fileInfo()
     }
 
+    void writeReachesTheFileBeforeClose()
+    {
+        File file(*m_dir, "a.txt");
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write("abc"), 3);
+        QCOMPARE(readFile("a.txt"), QByteArray("abc"));
+    }
+
     void fileAppendTruncateSeek()
     {
         writeFile("a.txt", "0123456789");
