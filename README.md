@@ -156,8 +156,8 @@ dialog), so `Qt6::Widgets` is required and applications must run a
 
 - The C++ API is **blocking**; call it from a worker thread
   (`QtConcurrent::run`, as the QML layer does). SAF calls are binder IPC.
-- Errors: `File` reports through `errorString()` (it is a `QIODevice`);
-  `Dir` returns `bool` like `QDir`.
+- Errors: `File` and `SaveFile` report through `errorString()` (they are
+  `QIODevice`s); `Dir` returns `bool` like `QDir`.
 - `entryInfoList` supports filter bits `Files`, `Dirs`, `Hidden`, `Readable`,
   `Writable` and sort bits `Name`, `Time`, `Size`, `DirsFirst`, `DirsLast`,
   `Reversed`, `IgnoreCase`; other bits are ignored.
