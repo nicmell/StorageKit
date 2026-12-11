@@ -78,7 +78,7 @@ bool File::open(QIODevice::OpenMode mode)
         setErrorString(QString::fromLocal8Bit(std::strerror(errno)));
         return false;
     }
-    if (!d->impl.open(fd, mode, QFileDevice::AutoCloseHandle)) {
+    if (!d->impl.open(fd, mode | QIODevice::Unbuffered, QFileDevice::AutoCloseHandle)) {
         ::close(fd);
         setErrorString(d->impl.errorString());
         return false;
