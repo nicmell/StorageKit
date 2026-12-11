@@ -143,6 +143,11 @@ QUrl File::url() const
     return d->url;
 }
 
+int File::handle() const
+{
+    return d->impl.handle();
+}
+
 bool File::remove()
 {
     if (isOpen() || !d->addressable())

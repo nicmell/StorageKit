@@ -41,6 +41,7 @@ public:
     FileInfo fileInfo() const;
     QString fileName() const; // display name
     QUrl url() const;         // empty for files addressed through a Dir
+    int handle() const;       // file descriptor while open, -1 otherwise
 
     bool remove();
     bool rename(const QString &newName); // display name only, stays in place

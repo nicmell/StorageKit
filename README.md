@@ -23,7 +23,7 @@ patterns it reuses.
 | Qt | StorageKit | Deviations |
 |---|---|---|
 | `QDir` | `Dir` | built from a granted `QUrl`; cannot leave the granted root |
-| `QFile` | `File` | built from a `QUrl` or `(Dir, name)`; it *is* a `QIODevice` |
+| `QFile` | `File` | built from a `QUrl` or `(Dir, name)`; it *is* a `QIODevice`; writes reach the descriptor at once |
 | `QFileInfo` | `FileInfo` | subset, plus `mimeType()` |
 | `QFileDialog` statics | `FileDialog` statics | async (`QFuture`); MIME filters instead of name filters |
 
@@ -63,6 +63,25 @@ use `readAll()/write()/seek()/atEnd()` as with `QFile`. A `File` can also wrap
 a standalone granted document — the result of `getOpenFileUrl()` or
 `getSaveFileUrl()` — via `File(url)`, with `exists()/fileInfo()/remove()/
 rename()/resize()` working without opening.
+
+`File` has no write buffer of its own: `write()` reaches the file descriptor
+before it returns, and `handle()` gives that descriptor, as `QFile::handle()`
+does. To replace a file whole or not at all, write a new file next to it and
+rename it over the target:
+
+```cpp
+File tmp(dir, ".note.md.tmp");
+bool ok = tmp.open(QIODevice::WriteOnly | QIODevice::NewOnly)
+          && tmp.write(data) == data.size()
+          && ::fsync(tmp.handle()) == 0;
+tmp.close();
+ok = ok && dir.rename(".note.md.tmp", "note.md"); // replaces note.md
+if (!ok)
+    dir.remove(".note.md.tmp");
+```
+
+`NewOnly` fails if the temporary name exists, so give each save a name of its
+own. On desktop the rename replaces the target in one step.
 
 ## The capability model
 
@@ -155,7 +174,7 @@ dialog), so `Qt6::Widgets` is required and applications must run a
   `Reversed`, `IgnoreCase`; other bits are ignored.
 - Android: duplicate display names in one SAF directory are legal; resolution
   takes the first match. Some providers hand out non-seekable streams
-  (`seek()` fails). Creating a file needs a MIME type: guessed from the
+  (`seek()` fails, and `fsync()` on `handle()` fails with `EINVAL`). Creating a file needs a MIME type: guessed from the
   suffix via `QMimeDatabase`, defaulting to `application/octet-stream`.
 - Unix notions with no SAF equivalent (symlinks, permissions bits, locking)
   are not part of the API.

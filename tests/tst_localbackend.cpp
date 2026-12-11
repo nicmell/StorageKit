@@ -3,10 +3,13 @@
 #include <StorageKit/File.h>
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <sys/stat.h>
 
 using namespace StorageKit;
 
@@ -81,6 +84,21 @@ private slots:
         QVERIFY(file.open(QIODevice::WriteOnly));
         QCOMPARE(file.write("abc"), 3);
         QCOMPARE(readFile("a.txt"), QByteArray("abc"));
+    }
+
+    void handleIsTheDescriptorOfTheOpenFile()
+    {
+        writeFile("a.txt", "x");
+        File file(*m_dir, "a.txt");
+        QCOMPARE(file.handle(), -1);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        struct stat byHandle = {};
+        struct stat byPath = {};
+        QCOMPARE(::fstat(file.handle(), &byHandle), 0);
+        QCOMPARE(::stat(QFile::encodeName(m_tmp->filePath("a.txt")).constData(), &byPath), 0);
+        QCOMPARE(byHandle.st_ino, byPath.st_ino);
+        file.close();
+        QCOMPARE(file.handle(), -1);
     }
 
     void fileAppendTruncateSeek()
