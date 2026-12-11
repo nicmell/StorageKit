@@ -47,7 +47,7 @@ File::File(const Dir &dir, const QString &fileName, QObject *parent)
     , d(std::make_unique<Private>())
 {
     d->backend = dir.d;
-    d->path = dir.filePath(fileName);
+    d->path = dir.entryPath(fileName);
 }
 
 File::~File()

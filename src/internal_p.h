@@ -36,6 +36,8 @@ inline bool cleanPath(const QString &path, QString *out)
 
 inline QString joinPath(const QString &base, const QString &name)
 {
+    if (name.isEmpty())
+        return base;
     return base.isEmpty() ? name : base + u'/' + name;
 }
 
