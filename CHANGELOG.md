@@ -25,6 +25,9 @@ The changes of each version of StorageKit. The format follows
 - `File::open()` honors `QIODevice::NewOnly` and `QIODevice::ExistingOnly`, as
   `QFile` does. With `NewOnly` it emptied a file that existed, and with
   `ExistingOnly` it created a missing file.
+- `File::rename()` fails when another file has the new name, as
+  `QFile::rename()` does. A change of case alone still works. Before, it
+  replaced the other file.
 - A write error, such as a full disk, shows in `File::write()`. Before, the
   bytes waited in a buffer, and `close()` lost the error of the last flush.
 - Android: a `Dir` or a `File` on a `file://` URL, such as a folder in the

@@ -162,6 +162,8 @@ bool File::rename(const QString &newName)
     if (d->backend) {
         const int slash = d->path.lastIndexOf(u'/');
         const QString newPath = slash < 0 ? newName : d->path.left(slash + 1) + newName;
+        if (d->backend->exists(newPath) && !d->backend->isSameEntry(d->path, newPath))
+            return false;
         if (d->backend->rename(d->path, newPath) != 0)
             return false;
         d->path = newPath;

@@ -255,6 +255,11 @@ namespace StorageKit {
                 return !resolve(path).isEmpty();
             }
 
+            bool isSameEntry(const QString &a, const QString &b) override {
+                const QString id = resolve(a);
+                return !id.isEmpty() && id == resolve(b);
+            }
+
             int rawList(const QString &path, FileInfoList *out) override {
                 Stat st;
                 if (statOne(path, &st) != 0)

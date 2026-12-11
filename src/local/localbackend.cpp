@@ -132,6 +132,15 @@ public:
         return hasRoot() && QFileInfo::exists(abs(path));
     }
 
+    bool isSameEntry(const QString &a, const QString &b) override
+    {
+        struct stat sa = {};
+        struct stat sb = {};
+        return hasRoot() && ::stat(abs(a).toLocal8Bit().constData(), &sa) == 0
+            && ::stat(abs(b).toLocal8Bit().constData(), &sb) == 0 && sa.st_dev == sb.st_dev
+            && sa.st_ino == sb.st_ino;
+    }
+
     int rawList(const QString &path, FileInfoList *out) override
     {
         if (!hasRoot())

@@ -41,6 +41,8 @@ public:
     virtual int unlink(const QString &path) = 0;
     virtual int rename(const QString &from, const QString &to) = 0;
     virtual bool exists(const QString &path) = 0;
+    // True when both paths name the same file or folder.
+    virtual bool isSameEntry(const QString &a, const QString &b) = 0;
     // Unfiltered directory listing, no "."/".." entries.
     virtual int rawList(const QString &path, FileInfoList *out) = 0;
 };
