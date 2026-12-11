@@ -172,6 +172,24 @@ private slots:
         QVERIFY(!file.remove()); // already gone
     }
 
+    void fileRenameRefusesANameThatExists()
+    {
+        writeFile("a.txt", "a");
+        writeFile("b.txt", "b");
+        File file(*m_dir, "a.txt");
+        QVERIFY(!file.rename("b.txt"));
+        QCOMPARE(readFile("b.txt"), QByteArray("b"));
+        QCOMPARE(file.fileName(), QStringLiteral("a.txt"));
+    }
+
+    void fileRenameCanChangeOnlyTheCase()
+    {
+        writeFile("note.md", "x");
+        File file(*m_dir, "note.md");
+        QVERIFY(file.rename("Note.md"));
+        QCOMPARE(names(m_dir->entryInfoList()), QStringList{"Note.md"});
+    }
+
     void fileInfo()
     {
         writeFile("a.txt", "hello");
