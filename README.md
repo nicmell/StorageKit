@@ -180,6 +180,10 @@ dialog), so `Qt6::Widgets` is required and applications must run a
 - Android: SAF cannot replace a document in one step, so `rename()` over an
   existing file deletes the target first. A crash between the two steps
   leaves no target.
+- Android: the shared storage behind a SAF tree ignores case. A rename that
+  changes only the case, such as `c.txt` to `C.txt`, returns `true`, but the
+  provider gives the file a free name such as `C (1).txt`. StorageKit does not
+  check the name that the provider returns.
 - Unix notions with no SAF equivalent (symlinks, permissions bits, locking)
   are not part of the API.
 
