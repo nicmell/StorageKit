@@ -37,6 +37,11 @@ QJniObject contentResolver()
     return context().callObjectMethod("getContentResolver", "()Landroid/content/ContentResolver;");
 }
 
+void clearException()
+{
+    QJniEnvironment().checkAndClearExceptions();
+}
+
 QJniObject stringArray(const QStringList &list)
 {
     QJniEnvironment env;
@@ -58,32 +63,39 @@ QString treeDocumentId(const QJniObject &treeUri)
     const auto id = QJniObject::callStaticObjectMethod(
         "android/provider/DocumentsContract", "getTreeDocumentId",
         "(Landroid/net/Uri;)Ljava/lang/String;", treeUri.object());
+    clearException();
     return id.isValid() ? id.toString() : QString{};
 }
 
 QJniObject buildChildDocumentsUriUsingTree(const QJniObject &treeUri, const QString &parentDocId)
 {
-    return QJniObject::callStaticObjectMethod(
+    auto uri = QJniObject::callStaticObjectMethod(
         "android/provider/DocumentsContract", "buildChildDocumentsUriUsingTree",
         "(Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;", treeUri.object(),
         QJniObject::fromString(parentDocId).object());
+    clearException();
+    return uri;
 }
 
 QJniObject buildDocumentUriUsingTree(const QJniObject &treeUri, const QString &docId)
 {
-    return QJniObject::callStaticObjectMethod(
+    auto uri = QJniObject::callStaticObjectMethod(
         "android/provider/DocumentsContract", "buildDocumentUriUsingTree",
         "(Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;", treeUri.object(),
         QJniObject::fromString(docId).object());
+    clearException();
+    return uri;
 }
 
 QJniObject createDocument(const QJniObject &parentDocUri, const QString &mimeType, const QString &displayName)
 {
-    return QJniObject::callStaticObjectMethod(
+    auto uri = QJniObject::callStaticObjectMethod(
         "android/provider/DocumentsContract", "createDocument",
         "(Landroid/content/ContentResolver;Landroid/net/Uri;Ljava/lang/String;Ljava/lang/String;)Landroid/net/Uri;",
         contentResolver().object(), parentDocUri.object(),
         QJniObject::fromString(mimeType).object(), QJniObject::fromString(displayName).object());
+    clearException();
+    return uri;
 }
 
 bool deleteDocument(const QJniObject &docUri)
@@ -96,19 +108,23 @@ bool deleteDocument(const QJniObject &docUri)
 
 QJniObject renameDocument(const QJniObject &docUri, const QString &displayName)
 {
-    return QJniObject::callStaticObjectMethod(
+    auto uri = QJniObject::callStaticObjectMethod(
         "android/provider/DocumentsContract", "renameDocument",
         "(Landroid/content/ContentResolver;Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;",
         contentResolver().object(), docUri.object(), QJniObject::fromString(displayName).object());
+    clearException();
+    return uri;
 }
 
 QJniObject moveDocument(const QJniObject &srcDocUri, const QJniObject &srcParentDocUri, const QJniObject &dstParentDocUri)
 {
-    return QJniObject::callStaticObjectMethod(
+    auto uri = QJniObject::callStaticObjectMethod(
         "android/provider/DocumentsContract", "moveDocument",
         "(Landroid/content/ContentResolver;Landroid/net/Uri;Landroid/net/Uri;Landroid/net/Uri;)Landroid/net/Uri;",
         contentResolver().object(), srcDocUri.object(), srcParentDocUri.object(),
         dstParentDocUri.object());
+    clearException();
+    return uri;
 }
 
 int openDetachedFd(const QJniObject &uri, const QString &mode)
@@ -117,6 +133,7 @@ int openDetachedFd(const QJniObject &uri, const QString &mode)
         "openFileDescriptor",
         "(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;", uri.object(),
         QJniObject::fromString(mode).object());
+    clearException();
     if (!pfd.isValid())
         return -1;
     return pfd.callMethod<jint>("detachFd", "()I");

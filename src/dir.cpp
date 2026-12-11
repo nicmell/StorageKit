@@ -82,26 +82,26 @@ bool Dir::exists(const QString &name) const
 
 bool Dir::mkdir(const QString &name)
 {
-    const QString path = filePath(name);
+    const QString path = entryPath(name);
     return !path.isNull() && d->mkdir(path) == 0;
 }
 
 bool Dir::rmdir(const QString &name)
 {
-    const QString path = filePath(name);
+    const QString path = entryPath(name);
     return !path.isNull() && d->rmdir(path) == 0;
 }
 
 bool Dir::remove(const QString &name)
 {
-    const QString path = filePath(name);
+    const QString path = entryPath(name);
     return !path.isNull() && d->unlink(path) == 0;
 }
 
 bool Dir::rename(const QString &from, const QString &to)
 {
-    const QString fromPath = filePath(from);
-    const QString toPath = filePath(to);
+    const QString fromPath = entryPath(from);
+    const QString toPath = entryPath(to);
     return !fromPath.isNull() && !toPath.isNull() && d->rename(fromPath, toPath) == 0;
 }
 
@@ -115,6 +115,16 @@ QString Dir::filePath(const QString &name) const
     const QString joined = internal::joinPath(m_path, clean);
     // joinPath("", "") is "" (the current dir); keep "" distinguishable from null
     return joined.isNull() ? QStringLiteral("") : joined;
+}
+
+// filePath() of an entry that a call creates, removes or renames: also null
+// for a name that cleans to "", the current directory.
+QString Dir::entryPath(const QString &name) const
+{
+    QString clean;
+    if (!internal::cleanPath(name, &clean) || clean.isEmpty())
+        return QString{};
+    return internal::joinPath(m_path, clean);
 }
 
 } // namespace StorageKit

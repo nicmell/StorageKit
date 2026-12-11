@@ -17,6 +17,10 @@ QJniObject context();
 QJniObject contentResolver();
 QJniObject stringArray(const QStringList &list);
 
+// Clears the Java exception that a call through QJniObject's signature-string
+// API leaves pending: with one pending, the next JNI call aborts the process.
+void clearException();
+
 // DocumentsContract statics
 bool isDocumentUri(const QJniObject &uri);
 QString treeDocumentId(const QJniObject &treeUri);

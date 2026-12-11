@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(StorageKit VERSION 0.1 LANGUAGES CXX)
+project(StorageKit VERSION 0.1.1 LANGUAGES CXX)
 
 if(PROJECT_IS_TOP_LEVEL)
     set(CMAKE_CXX_STANDARD 20)
@@ -24,6 +24,7 @@ qt_add_library(StorageKit STATIC
     include/StorageKit/File.h
     include/StorageKit/FileDialog.h
     include/StorageKit/FileInfo.h
+    src/backend.cpp
     src/backend_p.h
     src/dir.cpp
     src/file.cpp
@@ -31,6 +32,7 @@ qt_add_library(StorageKit STATIC
     src/fileinfo.cpp
     src/fileinfo_p.h
     src/internal_p.h
+    src/local/localbackend.cpp
 )
 add_library(StorageKit::StorageKit ALIAS StorageKit)
 
@@ -44,8 +46,6 @@ if(ANDROID)
         src/android/jniutils.cpp
         src/android/safbackend.cpp
     )
-else()
-    target_sources(StorageKit PRIVATE src/local/localbackend.cpp)
 endif()
 
 qt_add_qml_module(StorageKit
@@ -60,7 +60,7 @@ qt_add_qml_module(StorageKit
 )
 target_link_libraries(StorageKit PRIVATE Qt6::Qml)
 
-if(NOT ANDROID AND BUILD_TESTING)
+if(BUILD_TESTING AND (NOT ANDROID OR PROJECT_IS_TOP_LEVEL))
     add_subdirectory(tests)
 endif()
 

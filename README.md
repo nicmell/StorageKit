@@ -4,14 +4,16 @@ A small Qt 6 library giving desktop and Android QML applications uniform access
 to user-granted storage, through classes shaped like Qt's own file APIs —
 if you know `QDir`, `QFile` and `QFileDialog`, you already know StorageKit.
 
-On Android, apps cannot browse the filesystem: access goes through the
+On Android, apps cannot browse the filesystem outside their private storage:
+access goes through the
 [Storage Access Framework](https://developer.android.com/guide/topics/providers/document-provider)
 (SAF) — the user picks a folder or file in a system dialog and the app receives
 an opaque `content://` URI valid only under that grant. Qt 6 covers parts of
 this (native picker, `content://` reads through `QFile`), but leaves gaps: no
 persistable permissions, no create/rename/move/delete inside a picked tree, no
-batched metadata. StorageKit fills those gaps and gives desktop the same API on
-top of plain directories. It is a modernized take on
+batched metadata. StorageKit fills those gaps and gives plain directories the
+same API: on desktop, and in the app's private storage on Android. It is a
+modernized take on
 [KDAB's shared storage wrapper](https://www.kdab.com/android-shared-storage-qt-wrapper/)
 (MIT, © 2022 Klarälvdalens Datakonsult AB), whose DocumentsContract JNI
 patterns it reuses.
@@ -20,8 +22,8 @@ patterns it reuses.
 
 | Qt | StorageKit | Deviations |
 |---|---|---|
-| `QDir` | `Dir` | built from a granted `QUrl`; cannot leave the granted root |
-| `QFile` | `File` | built from a `QUrl` or `(Dir, name)`; it *is* a `QIODevice` |
+| `QDir` | `Dir` | built from a granted `QUrl`; cannot leave the granted root; `rename()` replaces an existing file, as `rename(2)` does |
+| `QFile` | `File` | built from a `QUrl` or `(Dir, name)`; it *is* a `QIODevice`; writes reach the descriptor at once |
 | `QFileInfo` | `FileInfo` | subset, plus `mimeType()` |
 | `QFileDialog` statics | `FileDialog` statics | async (`QFuture`); MIME filters instead of name filters |
 
@@ -62,15 +64,38 @@ a standalone granted document — the result of `getOpenFileUrl()` or
 `getSaveFileUrl()` — via `File(url)`, with `exists()/fileInfo()/remove()/
 rename()/resize()` working without opening.
 
+`File` has no write buffer of its own: `write()` reaches the file descriptor
+before it returns, and `handle()` gives that descriptor, as `QFile::handle()`
+does. To replace a file whole or not at all, write a new file next to it and
+rename it over the target:
+
+```cpp
+File tmp(dir, ".note.md.tmp");
+bool ok = tmp.open(QIODevice::WriteOnly | QIODevice::NewOnly)
+          && tmp.write(data) == data.size()
+          && ::fsync(tmp.handle()) == 0;
+tmp.close();
+ok = ok && dir.rename(".note.md.tmp", "note.md"); // replaces note.md
+if (!ok)
+    dir.remove(".note.md.tmp");
+```
+
+`NewOnly` fails if the temporary name exists, so give each save a name of its
+own. On desktop the rename replaces the target in one step. On a SAF tree it
+takes two, as the platform notes say.
+
 ## The capability model
 
-One `Dir` = one granted root: a directory (`file://`) on desktop, a SAF tree
-URI (`content://`) on Android. Navigation stays inside it — `cd("..")` at the
-root fails, absolute paths are rejected. Persist `rootUrl()` and rebuild with
-the constructor next launch: the pickers take a *persistable URI permission*
-on Android (a StorageKit contract, taken explicitly on every result), so
-grants survive restarts until revoked. `FileDialog::releaseGrant(url)` drops
-one explicitly.
+One `Dir` = one granted root: a directory (`file://`) on desktop, and on
+Android either a directory of the app's private storage (`file://`) or a SAF
+tree URI (`content://`). A `content://` URL goes to the SAF backend, any other
+URL to the local one, which accepts only a `file://` URL with an absolute
+path. Navigation stays inside the root — `cd("..")` at the root fails,
+absolute paths are rejected. Persist `rootUrl()` and rebuild with the
+constructor next launch: the pickers take a *persistable URI permission* on
+Android (a StorageKit contract, taken explicitly on every result), so grants
+survive restarts until revoked. `FileDialog::releaseGrant(url)` drops one
+explicitly.
 
 ## QML
 
@@ -120,6 +145,7 @@ Android:
     -DANDROID_NDK_ROOT=$HOME/Library/Android/sdk/ndk/<version> \
     -B build-android -S .
 cmake --build build-android --target apk
+ctest --test-dir build-android            # unit tests, on the device that adb reaches
 ```
 
 ## Integration
@@ -149,8 +175,15 @@ dialog), so `Qt6::Widgets` is required and applications must run a
   `Reversed`, `IgnoreCase`; other bits are ignored.
 - Android: duplicate display names in one SAF directory are legal; resolution
   takes the first match. Some providers hand out non-seekable streams
-  (`seek()` fails). Creating a file needs a MIME type: guessed from the
+  (`seek()` fails, and `fsync()` on `handle()` fails with `EINVAL`). Creating a file needs a MIME type: guessed from the
   suffix via `QMimeDatabase`, defaulting to `application/octet-stream`.
+- Android: SAF cannot replace a document in one step, so `rename()` over an
+  existing file deletes the target first. A crash between the two steps
+  leaves no target.
+- Android: the shared storage behind a SAF tree ignores case. A rename that
+  changes only the case, such as `c.txt` to `C.txt`, returns `true`, but the
+  provider gives the file a free name such as `C (1).txt`. StorageKit does not
+  check the name that the provider returns.
 - Unix notions with no SAF equivalent (symlinks, permissions bits, locking)
   are not part of the API.
 

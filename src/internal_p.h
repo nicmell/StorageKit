@@ -36,6 +36,8 @@ inline bool cleanPath(const QString &path, QString *out)
 
 inline QString joinPath(const QString &base, const QString &name)
 {
+    if (name.isEmpty())
+        return base;
     return base.isEmpty() ? name : base + u'/' + name;
 }
 
@@ -54,6 +56,10 @@ inline int posixFlags(QIODevice::OpenMode mode)
         flags |= O_APPEND;
     if (mode & QIODevice::Truncate)
         flags |= O_TRUNC;
+    if (mode & QIODevice::NewOnly)
+        flags |= O_CREAT | O_EXCL;
+    if (mode & QIODevice::ExistingOnly)
+        flags &= ~O_CREAT;
     return flags;
 }
 
@@ -76,23 +82,23 @@ inline bool matchesFilters(const FileInfo &fi, QDir::Filters filters)
 
 inline void sortEntries(FileInfoList &list, QDir::SortFlags sort)
 {
-    if (sort == QDir::NoSort)
+    const auto key = sort & QDir::SortByMask;
+    if (sort == QDir::NoSort || key == QDir::Unsorted)
         return;
     const auto cs = (sort & QDir::IgnoreCase) ? Qt::CaseInsensitive : Qt::CaseSensitive;
-    const auto key = sort & QDir::SortByMask;
     std::stable_sort(list.begin(), list.end(), [&](const FileInfo &a, const FileInfo &b) {
         if ((sort & QDir::DirsFirst) && a.isDir() != b.isDir())
             return a.isDir();
         if ((sort & QDir::DirsLast) && a.isDir() != b.isDir())
             return b.isDir();
-        bool less;
+        qint64 r = 0;
         if (key == QDir::Time)
-            less = a.lastModified() < b.lastModified();
+            r = a.lastModified().msecsTo(b.lastModified());
         else if (key == QDir::Size)
-            less = a.size() < b.size();
-        else
-            less = QString::compare(a.fileName(), b.fileName(), cs) < 0;
-        return (sort & QDir::Reversed) ? !less : less;
+            r = b.size() - a.size();
+        if (r == 0)
+            r = QString::compare(a.fileName(), b.fileName(), cs);
+        return (sort & QDir::Reversed) ? r > 0 : r < 0;
     });
 }
 

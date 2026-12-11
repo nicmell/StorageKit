@@ -47,7 +47,7 @@ File::File(const Dir &dir, const QString &fileName, QObject *parent)
     , d(std::make_unique<Private>())
 {
     d->backend = dir.d;
-    d->path = dir.filePath(fileName);
+    d->path = dir.entryPath(fileName);
 }
 
 File::~File()
@@ -64,7 +64,8 @@ bool File::open(QIODevice::OpenMode mode)
     }
     if (mode & QIODevice::Append)
         mode |= QIODevice::WriteOnly; // QFile convention
-    if (!(mode & QIODevice::ReadWrite)) {
+    if (!(mode & QIODevice::ReadWrite)
+        || ((mode & QIODevice::NewOnly) && (mode & QIODevice::ExistingOnly))) {
         setErrorString(QStringLiteral("Invalid open mode"));
         return false;
     }
@@ -77,7 +78,7 @@ bool File::open(QIODevice::OpenMode mode)
         setErrorString(QString::fromLocal8Bit(std::strerror(errno)));
         return false;
     }
-    if (!d->impl.open(fd, mode, QFileDevice::AutoCloseHandle)) {
+    if (!d->impl.open(fd, mode | QIODevice::Unbuffered, QFileDevice::AutoCloseHandle)) {
         ::close(fd);
         setErrorString(d->impl.errorString());
         return false;
@@ -142,6 +143,11 @@ QUrl File::url() const
     return d->url;
 }
 
+int File::handle() const
+{
+    return d->impl.handle();
+}
+
 bool File::remove()
 {
     if (isOpen() || !d->addressable())
@@ -156,6 +162,8 @@ bool File::rename(const QString &newName)
     if (d->backend) {
         const int slash = d->path.lastIndexOf(u'/');
         const QString newPath = slash < 0 ? newName : d->path.left(slash + 1) + newName;
+        if (d->backend->exists(newPath) && !d->backend->isSameEntry(d->path, newPath))
+            return false;
         if (d->backend->rename(d->path, newPath) != 0)
             return false;
         d->path = newPath;

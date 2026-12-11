@@ -40,14 +40,15 @@ public:
     virtual int rmdir(const QString &path) = 0;
     virtual int unlink(const QString &path) = 0;
     virtual int rename(const QString &from, const QString &to) = 0;
-    virtual int truncate(const QString &path, qint64 length) = 0;
     virtual bool exists(const QString &path) = 0;
+    // True when both paths name the same file or folder.
+    virtual bool isSameEntry(const QString &a, const QString &b) = 0;
     // Unfiltered directory listing, no "."/".." entries.
     virtual int rawList(const QString &path, FileInfoList *out) = 0;
 };
 
-// Per-platform free functions (src/local/ vs src/android/) backing File and
-// FileDialog; the dialogs themselves are platform-independent (src/filedialog.cpp).
+// Free functions backing Dir, File and FileDialog. src/backend.cpp picks the
+// backend of each URL and calls its copy in namespace local or saf.
 std::shared_ptr<Backend> createBackend(const QUrl &root);
 int openUrl(const QUrl &url, int flags);
 FileInfo urlInfo(const QUrl &url);
@@ -55,5 +56,25 @@ bool removeUrl(const QUrl &url);
 // Renamed document's new url; empty on failure.
 QUrl renameUrl(const QUrl &url, const QString &newName);
 void releaseGrant(const QUrl &url);
+
+namespace local {
+std::shared_ptr<Backend> createBackend(const QUrl &root);
+int openUrl(const QUrl &url, int flags);
+FileInfo urlInfo(const QUrl &url);
+bool removeUrl(const QUrl &url);
+QUrl renameUrl(const QUrl &url, const QString &newName);
+void releaseGrant(const QUrl &url);
+} // namespace local
+
+#ifdef Q_OS_ANDROID
+namespace saf {
+std::shared_ptr<Backend> createBackend(const QUrl &root);
+int openUrl(const QUrl &url, int flags);
+FileInfo urlInfo(const QUrl &url);
+bool removeUrl(const QUrl &url);
+QUrl renameUrl(const QUrl &url, const QString &newName);
+void releaseGrant(const QUrl &url);
+} // namespace saf
+#endif
 
 } // namespace StorageKit

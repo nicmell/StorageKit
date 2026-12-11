@@ -7,7 +7,6 @@
 #include "fileinfo_p.h"
 #include "jniutils.h"
 
-#include <QFileInfo>
 #include <QJniEnvironment>
 #include <QMimeDatabase>
 #include <QMutex>
@@ -47,6 +46,7 @@ namespace StorageKit {
                 "query",
                 "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
                 uri.object(), projection.object(), nullptr, nullptr, nullptr);
+            jni::clearException();
             if (!cursor.isValid())
                 return result;
             while (cursor.callMethod<jboolean>("moveToNext", "()Z")) {
@@ -210,8 +210,17 @@ namespace StorageKit {
                 const QString fromId = resolve(from);
                 if (fromId.isEmpty())
                     return fail(ENOENT);
-                if (!resolve(to).isEmpty())
-                    return fail(EEXIST);
+                const QString toId = resolve(to);
+                if (!toId.isEmpty() && toId != fromId) {
+                    Stat fromSt;
+                    Stat toSt;
+                    if (statOne(from, &fromSt) != 0 || statOne(to, &toSt) != 0)
+                        return -1;
+                    if (fromSt.type != Stat::File || toSt.type != Stat::File)
+                        return fail(EEXIST);
+                    if (unlink(to) != 0)
+                        return -1;
+                }
 
                 const QString fromParent = parentOf(from);
                 const QString toParent = parentOf(to);
@@ -242,17 +251,13 @@ namespace StorageKit {
                 return 0;
             }
 
-            int truncate(const QString &path, qint64 length) override {
-                const int fd = openFd(path, O_RDWR);
-                if (fd < 0)
-                    return -1;
-                const int res = ::ftruncate(fd, length);
-                ::close(fd);
-                return res;
-            }
-
             bool exists(const QString &path) override {
                 return !resolve(path).isEmpty();
+            }
+
+            bool isSameEntry(const QString &a, const QString &b) override {
+                const QString id = resolve(a);
+                return !id.isEmpty() && id == resolve(b);
             }
 
             int rawList(const QString &path, FileInfoList *out) override {
@@ -342,76 +347,66 @@ namespace StorageKit {
 
     } // namespace
 
-    std::shared_ptr<Backend> createBackend(const QUrl &root) {
-        return std::make_shared<SafBackend>(root);
-    }
+    namespace saf {
 
-    int openUrl(const QUrl &url, int flags) {
-        QString mode;
-        switch (flags & O_ACCMODE) {
-            case O_RDONLY:
-                mode = QStringLiteral("r");
-                break;
-            case O_WRONLY:
-                mode = (flags & O_TRUNC) ? QStringLiteral("wt") : ((flags & O_APPEND) ? QStringLiteral("wa") : QStringLiteral("w"));
-                break;
-            case O_RDWR:
-                mode = (flags & O_TRUNC) ? QStringLiteral("rwt") : QStringLiteral("rw");
-                break;
-            default:
-                errno = EINVAL;
+        std::shared_ptr<Backend> createBackend(const QUrl &root) {
+            return std::make_shared<SafBackend>(root);
+        }
+
+        int openUrl(const QUrl &url, int flags) {
+            if (flags & O_EXCL) {
+                errno = EEXIST;
                 return -1;
+            }
+            QString mode;
+            switch (flags & O_ACCMODE) {
+                case O_RDONLY:
+                    mode = QStringLiteral("r");
+                    break;
+                case O_WRONLY:
+                    mode = (flags & O_TRUNC) ? QStringLiteral("wt") : ((flags & O_APPEND) ? QStringLiteral("wa") : QStringLiteral("w"));
+                    break;
+                case O_RDWR:
+                    mode = (flags & O_TRUNC) ? QStringLiteral("rwt") : QStringLiteral("rw");
+                    break;
+                default:
+                    errno = EINVAL;
+                    return -1;
+            }
+            const int fd = jni::openDetachedFd(jni::parseUri(url), mode);
+            if (fd < 0)
+                errno = EACCES;
+            if (fd >= 0 && (flags & O_APPEND) && (flags & O_ACCMODE) == O_RDWR)
+                ::lseek(fd, 0, SEEK_END);
+            return fd;
         }
-        const int fd = jni::openDetachedFd(jni::parseUri(url), mode);
-        if (fd < 0)
-            errno = EACCES;
-        if (fd >= 0 && (flags & O_APPEND) && (flags & O_ACCMODE) == O_RDWR)
-            ::lseek(fd, 0, SEEK_END);
-        return fd;
-    }
 
-    FileInfo urlInfo(const QUrl &url) {
-        if (url.scheme() != QLatin1String("content")) {
-            // file:// URLs (app-private storage) still resolve locally.
-            const QString path = url.isLocalFile() ? url.toLocalFile() : QString{};
-            if (path.isEmpty() || !QFileInfo::exists(path))
+        FileInfo urlInfo(const QUrl &url) {
+            QJniObject uri = jni::parseUri(url);
+            if (!jni::isDocumentUri(uri)) {
+                // Tree URL from the folder picker: address its root document.
+                const QString docId = jni::treeDocumentId(uri);
+                if (docId.isEmpty())
+                    return {};
+                uri = jni::buildDocumentUriUsingTree(uri, docId);
+            }
+            const auto rows = queryUri(uri);
+            if (rows.isEmpty())
                 return {};
-            const QFileInfo qfi(path);
-            auto *data = new FileInfoData;
-            data->name = qfi.fileName();
-            data->filePath = qfi.absoluteFilePath();
-            data->size = qfi.isDir() ? 0 : qfi.size();
-            data->dir = qfi.isDir();
-            data->present = true;
-            data->mtime = qfi.lastModified();
-            data->readable = qfi.isReadable();
-            data->writable = qfi.isWritable();
-            return FileInfo(data);
+            return makeInfo(rows.first(), url.toString());
         }
 
-        QJniObject uri = jni::parseUri(url);
-        if (!jni::isDocumentUri(uri)) {
-            // Tree URL from the folder picker: address its root document.
-            const QString docId = jni::treeDocumentId(uri);
-            if (docId.isEmpty())
-                return {};
-            uri = jni::buildDocumentUriUsingTree(uri, docId);
+        bool removeUrl(const QUrl &url) {
+            return jni::deleteDocument(jni::parseUri(url));
         }
-        const auto rows = queryUri(uri);
-        if (rows.isEmpty())
-            return {};
-        return makeInfo(rows.first(), url.toString());
-    }
 
-    bool removeUrl(const QUrl &url) {
-        return jni::deleteDocument(jni::parseUri(url));
-    }
+        QUrl renameUrl(const QUrl &url, const QString &newName) {
+            return jni::toUrl(jni::renameDocument(jni::parseUri(url), newName));
+        }
 
-    QUrl renameUrl(const QUrl &url, const QString &newName) {
-        return jni::toUrl(jni::renameDocument(jni::parseUri(url), newName));
-    }
+        void releaseGrant(const QUrl &url) {
+            jni::releasePersistableUriPermission(jni::parseUri(url));
+        }
 
-    void releaseGrant(const QUrl &url) {
-        jni::releasePersistableUriPermission(jni::parseUri(url));
-    }
+    } // namespace saf
 } // namespace StorageKit
