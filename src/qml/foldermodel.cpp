@@ -96,10 +96,7 @@ bool FolderModel::itemIsDir(int index) const
 void FolderModel::newFile(const QString &name)
 {
     runMutation(tr("create %1").arg(name), [name](Dir &dir) {
-        File file(dir, name);
-        if (file.exists())
-            return false;
-        return file.open(QIODevice::WriteOnly);
+        return File(dir, name).open(QIODevice::WriteOnly | QIODevice::NewOnly);
     });
 }
 

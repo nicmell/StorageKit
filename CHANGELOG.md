@@ -28,6 +28,9 @@ The changes of each version of StorageKit. The format follows
 - `File::rename()` fails when another file has the new name, as
   `QFile::rename()` does. A change of case alone still works. Before, it
   replaced the other file.
+- `FolderModel::newFile()` creates the file in one step, with `NewOnly`.
+  Before, it checked `exists()` and then opened with `WriteOnly`, so a file
+  that another app created between the two calls lost its content.
 - A write error, such as a full disk, shows in `File::write()`. Before, the
   bytes waited in a buffer, and `close()` lost the error of the last flush.
 - Android: a `Dir` or a `File` on a `file://` URL, such as a folder in the
