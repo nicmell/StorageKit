@@ -6,6 +6,7 @@ requirements.
 
 - `ctest` covers only the desktop backend (`src/local/`). Run changes under
   `src/android/` on a device or emulator, for example through the example app.
-- SharedStorageExample (`libs/storagekit`) and LsdjToolkit
-  (`common/dependency/storagekit`) pin this repo as a git submodule. After a
-  change lands here, bump the submodule in each consumer that needs it.
+- SharedStorageExample (`libs/storagekit`), LsdjToolkit
+  (`common/dependency/storagekit`) and QtZettel (`external/storagekit`) pin
+  this repo as a git submodule. After a change lands here, bump the
+  submodule in each consumer that needs it.
