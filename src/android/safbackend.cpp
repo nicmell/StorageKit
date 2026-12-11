@@ -242,12 +242,6 @@ namespace StorageKit {
                 return 0;
             }
 
-            int replace(const QString &from, const QString &to) override {
-                if (!resolve(to).isEmpty() && unlink(to) != 0)
-                    return -1;
-                return rename(from, to);
-            }
-
             bool exists(const QString &path) override {
                 return !resolve(path).isEmpty();
             }

@@ -24,7 +24,6 @@ qt_add_library(StorageKit STATIC
     include/StorageKit/File.h
     include/StorageKit/FileDialog.h
     include/StorageKit/FileInfo.h
-    include/StorageKit/SaveFile.h
     src/backend.cpp
     src/backend_p.h
     src/dir.cpp
@@ -34,7 +33,6 @@ qt_add_library(StorageKit STATIC
     src/fileinfo_p.h
     src/internal_p.h
     src/local/localbackend.cpp
-    src/savefile.cpp
 )
 add_library(StorageKit::StorageKit ALIAS StorageKit)
 

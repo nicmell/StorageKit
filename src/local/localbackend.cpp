@@ -127,21 +127,6 @@ public:
         return ::rename(abs(from).toLocal8Bit().constData(), abs(to).toLocal8Bit().constData());
     }
 
-    int replace(const QString &from, const QString &to) override
-    {
-        if (rename(from, to) != 0)
-            return -1;
-        // The rename has taken place: a failed sync of the folder does not undo it.
-        const int slash = to.lastIndexOf(u'/');
-        const QString folder = abs(slash < 0 ? QString{} : to.left(slash));
-        const int fd = ::open(folder.toLocal8Bit().constData(), O_RDONLY | O_DIRECTORY);
-        if (fd >= 0) {
-            ::fsync(fd);
-            ::close(fd);
-        }
-        return 0;
-    }
-
     bool exists(const QString &path) override
     {
         return hasRoot() && QFileInfo::exists(abs(path));

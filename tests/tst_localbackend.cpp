@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include <StorageKit/Dir.h>
 #include <StorageKit/File.h>
-#include <StorageKit/SaveFile.h>
 
 #include <QDir>
 #include <QFileInfo>
@@ -286,68 +285,6 @@ private slots:
         QCOMPARE(m_dir->entryInfoList({}, QDir::Files | QDir::Hidden, QDir::Name).size(), 2);
     }
 
-    void commitReplacesTheContent()
-    {
-        writeFile("a.txt", "old content");
-        SaveFile file(*m_dir, "a.txt");
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        QCOMPARE(file.write("new"), 3);
-        QVERIFY(file.commit());
-        QCOMPARE(readFile("a.txt"), QByteArray("new"));
-    }
-
-    void noTemporaryFileStaysAfterCommit()
-    {
-        SaveFile file(*m_dir, "a.txt");
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        QCOMPARE(file.write("x"), 1);
-        QVERIFY(file.commit());
-        QCOMPARE(entryNames(), QStringList{"a.txt"});
-    }
-
-    void cancelKeepsTheOldContent()
-    {
-        writeFile("a.txt", "old");
-        SaveFile file(*m_dir, "a.txt");
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        QCOMPARE(file.write("new"), 3);
-        file.cancelWriting();
-        QVERIFY(!file.commit());
-        QCOMPARE(readFile("a.txt"), QByteArray("old"));
-        QCOMPARE(entryNames(), QStringList{"a.txt"});
-    }
-
-    void destroyWithoutCommitKeepsTheOldContent()
-    {
-        writeFile("a.txt", "old");
-        {
-            SaveFile file(*m_dir, "a.txt");
-            QVERIFY(file.open(QIODevice::WriteOnly));
-            QCOMPARE(file.write("new"), 3);
-        }
-        QCOMPARE(readFile("a.txt"), QByteArray("old"));
-        QCOMPARE(entryNames(), QStringList{"a.txt"});
-    }
-
-    void commitFailsIfTheFolderIsGone()
-    {
-        QVERIFY(m_dir->mkdir("sub"));
-        SaveFile file(*m_dir, "sub/a.txt");
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        QCOMPARE(file.write("x"), 1);
-        QVERIFY(QDir(m_tmp->filePath("sub")).removeRecursively());
-        QVERIFY(!file.commit());
-        QVERIFY(!file.errorString().isEmpty());
-    }
-
-    void openRefusesReadModes()
-    {
-        SaveFile file(*m_dir, "a.txt");
-        QVERIFY(!file.open(QIODevice::ReadWrite));
-        QVERIFY(!file.open(QIODevice::ReadOnly));
-        QVERIFY(entryNames().isEmpty());
-    }
-
 private:
     void writeFile(const QString &path, const QByteArray &content)
     {
@@ -362,14 +299,6 @@ private:
         if (!file.open(QIODevice::ReadOnly))
             return {};
         return file.readAll();
-    }
-
-    QStringList entryNames() const
-    {
-        QStringList names;
-        for (const FileInfo &fi : m_dir->entryInfoList({}, QDir::NoFilter, QDir::Name))
-            names << fi.fileName();
-        return names;
     }
 
     // Under an empty root this relative path lands inside m_tmp, not on the read-only system volume.
